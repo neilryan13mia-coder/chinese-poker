@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#102a1e">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Chinese Poker</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 12px;
+    background: radial-gradient(circle at top, #102a1e, #060d09 70%);
+    color: #e8f5ee; font-family: system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+  h1 { color: #38ffb0; text-shadow: 0 0 12px rgba(56,255,176,.6); margin: 0 0 10px; font-size: 22px; }
+  button {
+    background: #123524; color: #7dffca; border: 1px solid #2bd68c;
+    padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    font-weight: 600; font-size: 14px;
+  }
+  button.primary { background: #1f8a5b; color: #fff; border-color: #38ffb0; }
+  button:disabled { opacity: .4; }
+  .panel {
+    background: rgba(10, 25, 18, .85); border: 1px solid #1d4d36;
+    border-radius: 14px; padding: 12px; margin: 10px 0;
+  }
+  .topbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #123524; border: 1px solid #2bd68c; font-size: 12px; }
+  .players { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .player-chip { padding: 6px 9px; border-radius: 8px; font-size: 13px; background: #0d2017; border: 1px solid #1d4d36; }
+  .player-chip.banker { border-color: #ffd24a; color: #ffd24a; }
+  .player-chip.ready { border-color: #38ffb0; }
+  .cards-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; padding: 8px 0; }
+  .card-wrap { position: relative; cursor: pointer; transition: transform .12s; user-select: none; }
+  .card-wrap:active { transform: translateY(-10px) scale(1.05); }
+  .card-wrap img { width: 56px; height: 78px; border-radius: 6px; display: block; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .card-wrap.sel-front img { outline: 3px solid #ffd24a; }
+  .card-wrap.sel-middle img { outline: 3px solid #38ffb0; }
+  .card-wrap.sel-back img { outline: 3px solid #49a8ff; }
+  .card-wrap .num { position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 50%; background: #111; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 1px solid #fff; font-weight: bold; }
+  .card-wrap.sel-front .num { background: #b8860b; }
+  .card-wrap.sel-middle .num { background: #147a4c; }
+  .card-wrap.sel-back .num { background: #1e5fa8; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; justify-content: center; color: #9ccdb7; }
+  .msg { padding: 10px; border-radius: 8px; margin: 8px 0; background: #2a1114; border: 1px solid #ff5a6e; color: #ffb3bd; font-size: 13px; display: none; }
+  .msg.show { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  input {
+    padding: 10px; border-radius: 8px; border: 1px solid #1d4d36;
+    background: #08150f; color: #e8f5ee; font-size: 15px; width: 100%;
+  }
+  .invite-box input { color: #7dffca; font-size: 12px; }
+  .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .res-card { background: #0d2017; border: 1px solid #1d4d36; border-radius: 10px; padding: 8px; font-size: 12px; }
+  .win { color: #38ffb0; font-weight: bold; }
+  .lose { color: #ff6b81; font-weight: bold; }
+  .push { color: #ffd24a; font-weight: bold; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<h1>🃏 Chinese Poker</h1>
+<div id="errorBox" class="msg"></div>
+
+<div id="lobby" class="panel">
+  <div class="row"><input id="nameInput" type="text" placeholder="Pangalan mo" maxlength="20"></div>
+  <div class="row">
+    <input id="betInput" type="number" value="10" min="1" style="width:90px">
+    <button class="primary" onclick="createRoom()">Create Room</button>
+  </div>
+</div>
+
+<div id="joinUi" class="panel hidden">
+  <p>Naimbitahan ka sa room <b id="joinCode"></b></p>
+  <div class="row"><input id="joinNameInput" type="text" placeholder="Pangalan mo" maxlength="20"></div>
+  <button class="primary" onclick="doJoin()">Join Game</button>
+</div>
+
+<div id="gameUi" class="hidden">
+  <div class="panel">
+    <div class="topbar">
+      <div>
+        <span class="badge" id="roomBadge">ROOM —</span>
+        <span class="badge" id="phaseBadge">PHASE —</span>
+        <span class="badge" id="roundBadge">R 0</span>
+        <span class="badge" id="countBadge">0/4</span>
+      </div>
+      <div id="bankerLabel" class="badge">Banker: —</div>
+    </div>
+    <div class="players" id="playersList"></div>
+  </div>
+
+  <div class="panel" id="invitePanel">
+    <div class="row" style="justify-content:space-between">
+      <b>Invite Link:</b>
+      <div>
+        <button onclick="shareInvite()">Share</button>
+        <button onclick="copyInvite()">Copy</button>
+      </div>
+    </div>
+    <div class="invite-box"><input id="inviteLink" readonly></div>
+  </div>
+
+  <div class="panel" id="waitingPanel">
+    <p>Naghihintay ng players (2–4)...</p>
+    <button class="primary" onclick="sendAction({type:'start_next_round'})">Start Game</button>
+  </div>
+
+  <div class="panel hidden" id="settingPanel">
+    <div class="row" style="justify-content:space-between">
+      <b>Ayusin ang 13 cards</b>
+      <div>
+        <input id="myBetInput" type="number" min="1" style="width:70px;display:inline-block">
+        <button onclick="updateBet()">Bet</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><b style="background:#ffd24a">■</b> Front (3)</span>
+      <span><b style="background:#38ffb0">■</b> Middle (5)</span>
+      <span><b style="background:#49a8ff">■</b> Back (5)</span>
+    </div>
+    <div class="cards-row" id="handRow"></div>
+    <div class="row" style="justify-content:center">
+      <button onclick="clearSelection()">Clear</button>
+      <button class="primary" id="confirmBtn" onclick="confirmHand()" disabled>Confirm</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="waitingReadyPanel">
+    <p>Naka-confirm na hand mo. Hintayin ang iba...</p>
+  </div>
+
+  <div class="panel hidden" id="resultPanel">
+    <h3 style="margin-top:0;color:#38ffb0">Result</h3>
+    <div id="myResult"></div>
+    <div class="result-grid" id="allResults"></div>
+    <div class="row"><button class="primary" onclick="sendAction({type:'start_next_round'})">Next Round</button></div>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/static/sw.js');
+
+let ws=null, roomCode=null, playerId=null, myState=null, selected=[];
+
+function showError(msg){
+  const el=document.getElementById('errorBox');
+  if(!msg){ el.classList.remove('show'); el.textContent=''; return; }
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>{ if(el.textContent===msg) el.classList.remove('show'); }, 5000);
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function createRoom(){
+  const name=document.getElementById('nameInput').value.trim();
+  const bet=parseInt(document.getElementById('betInput').value)||10;
+  if(!name){ showError('Ilagay ang pangalan.'); return; }
+  const res=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,bet})});
+  if(!res.ok){ showError(await res.text()); return; }
+  const data=await res.json();
+  roomCode=data.room_code; playerId=data.player_id;
+  enterGame();
+}
+
+async function doJoin(){
+  const name=document.getElementById('joinNameInput').value.trim();
+  if(!name){ showError('Ilagay ang pangalan.'); return; }
+  const res=await fetch(`/api/rooms/${joinCode}/join`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+  if(!res.ok){ showError(await res.text()); return; }
+  const data=await res.json();
+  playerId=data.player_id;
+  enterGame();
+}
+
+function enterGame(){
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('joinUi').classList.add('hidden');
+  document.getElementById('gameUi').classList.remove('hidden');
+  document.getElementById('inviteLink').value=location.origin+'/room/'+roomCode;
+  const proto=location.protocol==='https:'?'wss://':'ws://';
+  ws=new WebSocket(proto+location.host+`/ws/${roomCode}/${playerId}`);
+  ws.onmessage=(ev)=>{
+    const msg=JSON.parse(ev.data);
+    if(msg.type==='state'){ myState=msg.state; render(); }
+    else if(msg.type==='error'){ showError(msg.msg); }
+  };
+  ws.onclose=()=>showError('Disconnected sa server.');
+}
+
+function sendAction(obj){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(obj)); }
+function copyInvite(){
+  const inp=document.getElementById('inviteLink');
+  inp.select(); document.execCommand('copy'); alert('Copied!');
+}
+async function shareInvite(){
+  const url=document.getElementById('inviteLink').value;
+  if(navigator.share){ try{ await navigator.share({title:'Chinese Poker',text:'Sumali sa laro!',url}); }catch(e){} }
+  else copyInvite();
+}
+function cardImgUrl(c){ return `/static/cards/${c.rank}_of_${c.suit}.png`; }
+
+function render(){
+  if(!myState) return;
+  const st=myState, me=st.me;
+  document.getElementById('roomBadge').textContent='ROOM '+st.code;
+  document.getElementById('phaseBadge').textContent=st.phase.toUpperCase();
+  document.getElementById('roundBadge').textContent='R '+st.round;
+  document.getElementById('countBadge').textContent=st.player_count+'/4';
+  const banker=st.players.find(p=>p.is_banker);
+  document.getElementById('bankerLabel').textContent='Banker: '+(banker?banker.name:'—');
+  document.getElementById('playersList').innerHTML=st.players.map(p=>
+    `<div class="player-chip ${p.is_banker?'banker':''} ${p.ready?'ready':''}">${escapeHtml(p.name)} ${p.is_banker?'👑':''} ${p.ready?'✅':'⏳'}</div>`
+  ).join('');
+
+  ['waitingPanel','settingPanel','waitingReadyPanel','resultPanel'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  if(st.phase==='waiting') document.getElementById('waitingPanel').classList.remove('hidden');
+  else if(st.phase==='setting'){
+    if(me?.ready) document.getElementById('waitingReadyPanel').classList.remove('hidden');
+    else if(me?.hand?.length===13){ document.getElementById('settingPanel').classList.remove('hidden'); renderHand(me); }
+  } else if(st.phase==='round_over'){
+    document.getElementById('resultPanel').classList.remove('hidden'); renderResults(st);
+  }
+}
+
+function renderHand(me){
+  const betInput=document.getElementById('myBetInput');
+  if(document.activeElement!==betInput) betInput.value=me.bet||myState.bet;
+  const row=document.getElementById('handRow'); row.innerHTML='';
+  me.hand.forEach((c,i)=>{
+    const pos=selected.indexOf(i);
+    let cls='', num='';
+    if(pos>=0){ num=pos+1; cls=pos<3?'sel-front':pos<8?'sel-middle':'sel-back'; }
+    const wrap=document.createElement('div');
+    wrap.className='card-wrap '+cls;
+    wrap.onclick=()=>toggleCard(i);
+    wrap.innerHTML=`<img src="${cardImgUrl(c)}" alt="">${num?`<div class="num">${num}</div>`:''}`;
+    row.appendChild(wrap);
+  });
+  document.getElementById('confirmBtn').disabled=selected.length!==13;
+}
+
+function toggleCard(i){
+  const pos=selected.indexOf(i);
+  if(pos>=0) selected.splice(pos,1);
+  else if(selected.length<13) selected.push(i);
+  renderHand(myState.me);
+}
+function clearSelection(){ selected=[]; renderHand(myState.me); }
+function confirmHand(){ if(selected.length===13) sendAction({type:'set_hand',indices:selected.slice()}); }
+function updateBet(){ const v=parseInt(document.getElementById('myBetInput').value); if(v>0) sendAction({type:'set_bet',bet:v}); }
+
+function renderResults(st){
+  const me=st.me;
+  document.getElementById('myResult').innerHTML= me?.result
+    ? `<p>Net: <span class="${me.result.net>0?'win':me.result.net<0?'lose':'push'}">${me.result.net>0?'+':''}${me.result.net} (${me.result.amount>0?'+':''}${me.result.amount} chips)</span></p>`
+    : '';
+  const grid=document.getElementById('allResults'); grid.innerHTML='';
+  st.players.forEach(p=>{
+    if(!p.result) return;
+    const r=p.result;
+    grid.innerHTML+=`<div class="res-card"><b>${escapeHtml(p.name)}</b> ${p.is_banker?'👑':''}<br>
+      F:${r.front>0?'W':r.front<0?'L':'P'} M:${r.middle>0?'W':r.middle<0?'L':'P'} B:${r.back>0?'W':r.back<0?'L':'P'}<br>
+      <span class="${r.net>0?'win':r.net<0?'lose':'push'}">${r.net>0?'+':''}${r.net} (${r.amount>0?'+':''}${r.amount})</span></div>`;
+  });
+}
+
+const m=location.pathname.match(/^\/room\/([A-Za-z0-9]+)/);
+if(m){
+  roomCode=m[1];
+  document.getElementById('joinCode').textContent=roomCode;
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('joinUi').classList.remove('hidden');
+}
+</script>
+</body>
+</html>

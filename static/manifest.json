@@ -1,0 +1,13 @@
+{
+  "name": "Chinese Poker",
+  "short_name": "Pusoy",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060d09",
+  "theme_color": "#102a1e",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
